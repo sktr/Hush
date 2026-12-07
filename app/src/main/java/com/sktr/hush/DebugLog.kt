@@ -32,9 +32,9 @@ object DebugLog {
     /** Timestamped entry → logcat + memory + file. Thread-safe. */
     @Synchronized
     fun i(message: String) {
-        Log.i(TAG, message)
         val line = "${SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date())} $message"
-        store.add(line)
+        if (!store.add(line)) return
+        Log.i(TAG, message)
         appendFile(line)
     }
 

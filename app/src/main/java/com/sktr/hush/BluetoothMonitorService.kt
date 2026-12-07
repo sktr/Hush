@@ -46,7 +46,8 @@ class BluetoothMonitorService : Service() {
     /**
      * Fires on every playback state change, so a start minutes after connect
      * (e.g. the head unit touching absolute volume) is caught without polling.
-     * The 15s window still owns the initial autoplay; this only acts afterwards.
+     * The 15s window still owns the initial autoplay; this only acts on the
+     * first start of the connection and then lets manual starts through.
      */
     private val audioPlaybackCallback = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>) {
@@ -66,14 +67,15 @@ class BluetoothMonitorService : Service() {
             val volume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
             DebugLog.i("Playback started (armed=$guardArmed, window=$windowActive, screenOn=$screenOn, vol=$volume)")
             DebugLog.i("Playing: ${configs.joinToString("; ") { it.toString() }.take(240)}")
-            when (PlaybackBlocker.guardAction(guardArmed, windowActive, screenOn)) {
-                PlaybackBlocker.GuardAction.IGNORE -> Unit
-                PlaybackBlocker.GuardAction.RELEASE -> {
-                    guardArmed = false
-                    DebugLog.i("Guard: screen on, allowing playback")
-                }
+            if (!guardArmed) return
+            val action = PlaybackBlocker.guardAction(guardArmed, windowActive)
+            // First start of this connection: window or guard handles it, then manual plays.
+            guardArmed = false
+            when (action) {
+                PlaybackBlocker.GuardAction.IGNORE ->
+                    DebugLog.i("Guard released after first playback (window=$windowActive)")
                 PlaybackBlocker.GuardAction.SUPPRESS -> {
-                    DebugLog.i("Guard: screen off, re-suppressing")
+                    DebugLog.i("Guard: suppressing late first playback")
                     suppressAutoplay()
                 }
             }
@@ -117,7 +119,7 @@ class BluetoothMonitorService : Service() {
                     device?.let {
                         DebugLog.i("ACL disconnected: ${it.address}")
                         lastHandledConnections.remove(it.address)
-                        if (guardArmed) {
+                        if (guardArmed || suppressSavedVolume != null) {
                             guardArmed = false
                             DebugLog.i("Guard disarmed (device disconnected)")
                             restoreSuppressedVolume(settle = false)
@@ -261,7 +263,6 @@ class BluetoothMonitorService : Service() {
             for ((action, keyCode) in PlaybackBlocker.stopKeyEvents() + PlaybackBlocker.pauseKeyEvents()) {
                 audioManager.dispatchMediaKeyEvent(KeyEvent(action, keyCode))
             }
-            DebugLog.i("Poll #$suppressAttempts playing=${audioManager.isMusicActive} STOP+PAUSE sent")
         }
 
         fun broadcastMediaStop() {
@@ -277,6 +278,7 @@ class BluetoothMonitorService : Service() {
 
         broadcastMediaStop()
         dispatchStopPause()
+        var lastPolledPlaying: Boolean? = null
         val poll = object : Runnable {
             override fun run() {
                 // ponytail: full-window suppression, no early restore (late autoplay slips through)
@@ -293,8 +295,11 @@ class BluetoothMonitorService : Service() {
                     }
                     broadcastMediaStop()
                     dispatchStopPause()
-                } else {
-                    DebugLog.i("Poll #$suppressAttempts idle")
+                }
+                // One line per state change, not per poll.
+                if (playing != lastPolledPlaying) {
+                    DebugLog.i("Poll #$suppressAttempts playing=$playing STOP+PAUSE sent")
+                    lastPolledPlaying = playing
                 }
                 suppressAttempts++
                 if (PlaybackBlocker.shouldContinuePolling(suppressAttempts)) {
@@ -390,11 +395,17 @@ class BluetoothMonitorService : Service() {
                 }
                 checks++
                 if (checks >= PlaybackBlocker.SETTLE_MAX_CHECKS) {
+                    settlePoll = null
+                    if (playing) {
+                        // ponytail: never unmute a stream that is still playing; disconnect restores
+                        suppressSavedVolume = saved
+                        DebugLog.i("Settle capped while playing, staying muted (polls=$attempts, checks=$checks)")
+                        return
+                    }
                     if (!volumeRestored) {
                         setMusicVolume(audioManager, saved, "restore")
                         DebugLog.i("Volume restored to $saved (polls=$attempts)")
                     }
-                    settlePoll = null
                     DebugLog.i("Settle capped (polls=$attempts, checks=$checks)")
                     return
                 }

@@ -103,7 +103,7 @@ class PlaybackBlockerTest {
     fun guardIgnoresPlaybackWhenDisarmed() {
         assertEquals(
             PlaybackBlocker.GuardAction.IGNORE,
-            PlaybackBlocker.guardAction(armed = false, windowActive = false, screenOn = false),
+            PlaybackBlocker.guardAction(armed = false, windowActive = false),
         )
     }
 
@@ -111,23 +111,15 @@ class PlaybackBlockerTest {
     fun guardIgnoresPlaybackInsideWindow() {
         assertEquals(
             PlaybackBlocker.GuardAction.IGNORE,
-            PlaybackBlocker.guardAction(armed = true, windowActive = true, screenOn = false),
+            PlaybackBlocker.guardAction(armed = true, windowActive = true),
         )
     }
 
     @Test
-    fun guardSuppressesWhenScreenIsOff() {
+    fun guardSuppressesFirstPlaybackAfterWindow() {
         assertEquals(
             PlaybackBlocker.GuardAction.SUPPRESS,
-            PlaybackBlocker.guardAction(armed = true, windowActive = false, screenOn = false),
-        )
-    }
-
-    @Test
-    fun guardReleasesWhenScreenIsOn() {
-        assertEquals(
-            PlaybackBlocker.GuardAction.RELEASE,
-            PlaybackBlocker.guardAction(armed = true, windowActive = false, screenOn = true),
+            PlaybackBlocker.guardAction(armed = true, windowActive = false),
         )
     }
 

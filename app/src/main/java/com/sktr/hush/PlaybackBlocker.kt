@@ -54,20 +54,15 @@ object PlaybackBlocker {
     fun settleCountdown(remaining: Int, active: Boolean, resetTo: Int): Int =
         if (active) resetTo else remaining - 1
 
-    enum class GuardAction { IGNORE, SUPPRESS, RELEASE }
+    enum class GuardAction { IGNORE, SUPPRESS }
 
     /**
-     * The OS does not say who started playback, so approximate "manual" with the
-     * screen being on (lock screen counts: media controls live there). The guard
-     * stays armed for the whole connection; the 15s window still owns the
-     * initial autoplay.
+     * Only the first playback start of a connection is autoplay: the window
+     * already handles the connect-time start, and the caller disarms the guard
+     * after this one, so later starts are treated as manual.
      */
-    fun guardAction(armed: Boolean, windowActive: Boolean, screenOn: Boolean): GuardAction =
-        when {
-            !armed || windowActive -> GuardAction.IGNORE
-            screenOn -> GuardAction.RELEASE
-            else -> GuardAction.SUPPRESS
-        }
+    fun guardAction(armed: Boolean, windowActive: Boolean): GuardAction =
+        if (armed && !windowActive) GuardAction.SUPPRESS else GuardAction.IGNORE
 
     enum class PlaybackTransition { NONE, STARTED, STOPPED }
 

@@ -1,6 +1,7 @@
 package com.sktr.hush
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -30,6 +31,23 @@ class LogStoreTest {
         store.clear()
         assertEquals("", store.text())
         assertEquals(0, store.size())
+    }
+
+    @Test
+    fun dropsConsecutiveDuplicates() {
+        val store = LogStore()
+        assertTrue(store.add("a"))
+        assertFalse(store.add("a"))
+        assertEquals("a", store.text())
+    }
+
+    @Test
+    fun keepsNonConsecutiveRepeats() {
+        val store = LogStore()
+        store.add("a")
+        store.add("b")
+        store.add("a")
+        assertEquals("a\nb\na", store.text())
     }
 
     @Test
