@@ -98,20 +98,4 @@ class PlaybackBlockerTest {
         assertEquals(2, PlaybackBlocker.settleCountdown(remaining = 3, active = false, resetTo = 3))
         assertEquals(0, PlaybackBlocker.settleCountdown(remaining = 1, active = false, resetTo = 3))
     }
-
-    @Test
-    fun playbackTransitionReportsStartAndStop() {
-        assertEquals(
-            PlaybackBlocker.PlaybackTransition.STARTED,
-            PlaybackBlocker.playbackTransition(previous = false, active = true),
-        )
-        assertEquals(
-            PlaybackBlocker.PlaybackTransition.STOPPED,
-            PlaybackBlocker.playbackTransition(previous = true, active = false),
-        )
-        assertEquals(
-            PlaybackBlocker.PlaybackTransition.NONE,
-            PlaybackBlocker.playbackTransition(previous = true, active = true),
-        )
-    }
 }

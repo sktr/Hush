@@ -21,6 +21,8 @@ object DebugLog {
     @Volatile
     private var dir: File? = null
 
+    private var lastMessage: String? = null
+
     @Synchronized
     fun init(context: Context) {
         dir = context.filesDir
@@ -32,9 +34,12 @@ object DebugLog {
     /** Timestamped entry → logcat + memory + file. Thread-safe. */
     @Synchronized
     fun i(message: String) {
-        val line = "${SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date())} $message"
-        if (!store.add(line)) return
+        // Same text with a new timestamp is still the same line: drop it.
+        if (message == lastMessage) return
+        lastMessage = message
         Log.i(TAG, message)
+        val line = "${SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date())} $message"
+        store.add(line)
         appendFile(line)
     }
 
@@ -47,6 +52,7 @@ object DebugLog {
     @Synchronized
     fun clear() {
         store.clear()
+        lastMessage = null
         try {
             dir?.resolve(FILE_NAME)?.delete()
         } catch (_: Exception) {

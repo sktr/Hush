@@ -53,14 +53,4 @@ object PlaybackBlocker {
      */
     fun settleCountdown(remaining: Int, active: Boolean, resetTo: Int): Int =
         if (active) resetTo else remaining - 1
-
-    enum class PlaybackTransition { NONE, STARTED, STOPPED }
-
-    /** Keeps debug logs to real start/stop edges, not every config change. */
-    fun playbackTransition(previous: Boolean, active: Boolean): PlaybackTransition =
-        when {
-            active == previous -> PlaybackTransition.NONE
-            active -> PlaybackTransition.STARTED
-            else -> PlaybackTransition.STOPPED
-        }
 }

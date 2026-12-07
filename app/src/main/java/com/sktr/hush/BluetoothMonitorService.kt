@@ -19,11 +19,9 @@ import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.media.AudioFocusRequest
 import android.media.AudioManager
-import android.media.AudioPlaybackConfiguration
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.KeyEvent
@@ -38,38 +36,9 @@ class BluetoothMonitorService : Service() {
     private var suppressPoll: Runnable? = null
     private var settlePoll: Runnable? = null
     private var guardArmed = false
-    private var connectedAtMs = 0L
-    private var lastPlaybackActive = false
     private var lastLoggedVolume = -1
     private var audioFocusRequest: AudioFocusRequest? = null
     private val focusListener = AudioManager.OnAudioFocusChangeListener { }
-
-    /**
-     * Fires on every playback state change; used for the debug log only. The
-     * ~15s window owns suppression, and anything started after it is manual
-     * (the user presses play well after connecting).
-     */
-    private val audioPlaybackCallback = object : AudioManager.AudioPlaybackCallback() {
-        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>) {
-            val audioManager = getSystemService(AudioManager::class.java) ?: return
-            val active = audioManager.isMusicActive
-            when (PlaybackBlocker.playbackTransition(lastPlaybackActive, active)) {
-                PlaybackBlocker.PlaybackTransition.NONE -> return
-                PlaybackBlocker.PlaybackTransition.STOPPED -> {
-                    lastPlaybackActive = false
-                    DebugLog.i("Playback stopped")
-                    return
-                }
-                PlaybackBlocker.PlaybackTransition.STARTED -> lastPlaybackActive = true
-            }
-            val screenOn = isScreenOn()
-            val windowActive = suppressPoll != null || settlePoll != null
-            val volume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-            val sinceConnectS = if (connectedAtMs == 0L) -1 else ((SystemClock.elapsedRealtime() - connectedAtMs) / 1000).toInt()
-            DebugLog.i("Playback started (armed=$guardArmed, window=$windowActive, screenOn=$screenOn, vol=$volume, sinceConnect=${sinceConnectS}s)")
-            DebugLog.i("Playing: ${configs.joinToString("; ") { it.toString() }.take(240)}")
-        }
-    }
 
     /** Logs only changes we did not make (mutes/restores go through [setMusicVolume]). */
     private val volumeObserver = object : ContentObserver(handler) {
@@ -149,10 +118,8 @@ class BluetoothMonitorService : Service() {
         )
         contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, volumeObserver)
         val audioManager = getSystemService(AudioManager::class.java)
-        lastPlaybackActive = audioManager?.isMusicActive == true
         lastLoggedVolume = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: -1
-        audioManager?.registerAudioPlaybackCallback(audioPlaybackCallback, handler)
-        DebugLog.i("Monitor service created (playing=$lastPlaybackActive, vol=$lastLoggedVolume)")
+        DebugLog.i("Monitor service created (vol=$lastLoggedVolume)")
         suppressExistingConnections()
     }
 
@@ -227,7 +194,6 @@ class BluetoothMonitorService : Service() {
 
         DebugLog.i("Handling configured device connection: ${device.address}")
         guardArmed = true
-        connectedAtMs = SystemClock.elapsedRealtime()
         DebugLog.i("Guard armed for ${device.address}")
         suppressAutoplay()
     }
@@ -323,9 +289,6 @@ class BluetoothMonitorService : Service() {
         audioManager.abandonAudioFocusRequest(request)
         DebugLog.i("Audio focus abandoned")
     }
-
-    private fun isScreenOn(): Boolean =
-        getSystemService(PowerManager::class.java)?.isInteractive ?: true
 
     private fun setMusicVolume(audioManager: AudioManager, volume: Int, reason: String) {
         lastLoggedVolume = volume
@@ -466,8 +429,6 @@ class BluetoothMonitorService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        getSystemService(AudioManager::class.java)
-            ?.unregisterAudioPlaybackCallback(audioPlaybackCallback)
         contentResolver.unregisterContentObserver(volumeObserver)
         unregisterReceiver(screenReceiver)
         guardArmed = false
