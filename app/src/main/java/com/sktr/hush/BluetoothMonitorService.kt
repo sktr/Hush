@@ -44,10 +44,9 @@ class BluetoothMonitorService : Service() {
     private val focusListener = AudioManager.OnAudioFocusChangeListener { }
 
     /**
-     * Fires on every playback state change, so a start minutes after connect
-     * (e.g. the head unit touching absolute volume) is caught without polling.
-     * The 15s window still owns the initial autoplay; this only acts on the
-     * first start of the connection and then lets manual starts through.
+     * Fires on every playback state change; used for the debug log only. The
+     * ~15s window owns suppression, and anything started after it is manual
+     * (the user presses play well after connecting).
      */
     private val audioPlaybackCallback = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>) {
@@ -67,18 +66,6 @@ class BluetoothMonitorService : Service() {
             val volume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
             DebugLog.i("Playback started (armed=$guardArmed, window=$windowActive, screenOn=$screenOn, vol=$volume)")
             DebugLog.i("Playing: ${configs.joinToString("; ") { it.toString() }.take(240)}")
-            if (!guardArmed) return
-            val action = PlaybackBlocker.guardAction(guardArmed, windowActive)
-            // First start of this connection: window or guard handles it, then manual plays.
-            guardArmed = false
-            when (action) {
-                PlaybackBlocker.GuardAction.IGNORE ->
-                    DebugLog.i("Guard released after first playback (window=$windowActive)")
-                PlaybackBlocker.GuardAction.SUPPRESS -> {
-                    DebugLog.i("Guard: suppressing late first playback")
-                    suppressAutoplay()
-                }
-            }
         }
     }
 
@@ -351,6 +338,8 @@ class BluetoothMonitorService : Service() {
     }
 
     private fun restoreSuppressedVolume(settle: Boolean = true) {
+        // Window end hands playback back: manual play happens after ~15s.
+        guardArmed = false
         suppressPoll?.let { handler.removeCallbacks(it) }
         suppressPoll = null
         settlePoll?.let { handler.removeCallbacks(it) }
