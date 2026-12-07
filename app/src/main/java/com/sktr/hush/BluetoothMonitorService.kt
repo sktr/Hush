@@ -38,6 +38,7 @@ class BluetoothMonitorService : Service() {
     private var suppressPoll: Runnable? = null
     private var settlePoll: Runnable? = null
     private var guardArmed = false
+    private var connectedAtMs = 0L
     private var lastPlaybackActive = false
     private var lastLoggedVolume = -1
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -64,7 +65,8 @@ class BluetoothMonitorService : Service() {
             val screenOn = isScreenOn()
             val windowActive = suppressPoll != null || settlePoll != null
             val volume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-            DebugLog.i("Playback started (armed=$guardArmed, window=$windowActive, screenOn=$screenOn, vol=$volume)")
+            val sinceConnectS = if (connectedAtMs == 0L) -1 else ((SystemClock.elapsedRealtime() - connectedAtMs) / 1000).toInt()
+            DebugLog.i("Playback started (armed=$guardArmed, window=$windowActive, screenOn=$screenOn, vol=$volume, sinceConnect=${sinceConnectS}s)")
             DebugLog.i("Playing: ${configs.joinToString("; ") { it.toString() }.take(240)}")
         }
     }
@@ -225,6 +227,7 @@ class BluetoothMonitorService : Service() {
 
         DebugLog.i("Handling configured device connection: ${device.address}")
         guardArmed = true
+        connectedAtMs = SystemClock.elapsedRealtime()
         DebugLog.i("Guard armed for ${device.address}")
         suppressAutoplay()
     }
