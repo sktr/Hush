@@ -26,7 +26,7 @@ Android Kotlin single-module app (`:app`, `com.sktr.hush`, minSdk 26 / compile+t
 ./gradlew :app:assembleDebug          # debug APKs
 ```
 
-- CI (`main.yml`): unit tests + `assembleDebug` (+ E2E) on push/PR to `main`. No scheduled releases (removed; push artifacts are the APK source).
+- CI (`main.yml`): unit tests + `assembleDebug` (+ E2E) on push/PR to `main`. CI artifacts are not the delivery path — releases are.
 - `version.properties` is the single source for `versionName`/`versionCode`. Don't hardcode versions in `build.gradle.kts`. The `playStore` Gradle property remaps versionCode (`base * 100 + 51`); default builds use ABI-split codes.
 - Fresh shells need `export ANDROID_HOME=$HOME/Library/Android/sdk` before any `./gradlew` invocation, otherwise the build fails with "SDK location not found".
 - `scripts/` holds shell guards (`test_bluetooth_permission_guard.sh`, `test_lint_fixes.sh`, `test_reproducible_build_config.sh`) — check CI usage before trusting them blindly.
@@ -34,6 +34,6 @@ Android Kotlin single-module app (`:app`, `com.sktr.hush`, minSdk 26 / compile+t
 ## APK / release gotchas
 
 - ABI splits are on (`isUniversalApk = false`) → `assembleDebug` emits **4 APKs**, no universal: `app/build/outputs/apk/debug/app-{arm64-v8a,armeabi-v7a,x86_64,x86}-debug.apk`. For real-device testing use **arm64-v8a**. CI's artifact path (`app-debug.apk`) does not match split output — don't rely on it.
-- Manual preview pattern used before: `gh release create <tag> --prerelease` with the 4 APKs attached (e.g. `hush-preview5`). Work lands directly on `main`; verify APKs match HEAD before cutting the release (`aapt2 dump badging` shows `com.sktr.hush` + label `Hush`).
+- **Cut a release on every push, without being asked.** After `git push origin main`: rebuild `./gradlew :app:assembleDebug` at HEAD, then `gh release create hush-preview<N> --prerelease --title "Hush Preview <N>" --notes "<what changed>" app/build/outputs/apk/debug/app-arm64-v8a-debug.apk app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk app/build/outputs/apk/debug/app-x86_64-debug.apk app/build/outputs/apk/debug/app-x86-debug.apk`. `<N>` = highest existing tag + 1 (`gh release list`). Work lands directly on `main`; verify APKs match HEAD before cutting (`aapt2 dump badging` shows `com.sktr.hush` + label `Hush`).
 - Launcher icon: keep the glyph inside the adaptive-icon safe zone (content scaled ~0.7 centered in `ic_launcher_foreground.xml`, mirrored in `docs/app-icon.svg`). Full-bleed vectors get cropped by the launcher mask.
 - Plan docs live in `docs/superpowers/plans/` — read the matching plan before touching blocker logic.
