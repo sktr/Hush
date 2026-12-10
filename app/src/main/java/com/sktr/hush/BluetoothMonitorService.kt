@@ -46,15 +46,8 @@ class BluetoothMonitorService : Service() {
             val audioManager = getSystemService(AudioManager::class.java) ?: return
             val volume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
             if (volume == lastLoggedVolume) return
-            DebugLog.i("Volume changed $lastLoggedVolume -> $volume (armed=$guardArmed)")
+            DebugLog.i("Volume changed $lastLoggedVolume -> $volume")
             lastLoggedVolume = volume
-        }
-    }
-
-    private val screenReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            val state = if (intent.action == Intent.ACTION_SCREEN_ON) "on" else "off"
-            DebugLog.i("Screen $state (armed=$guardArmed)")
         }
     }
 
@@ -109,13 +102,6 @@ class BluetoothMonitorService : Service() {
             addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
         }
         registerReceiver(bluetoothReceiver, filter)
-        registerReceiver(
-            screenReceiver,
-            IntentFilter().apply {
-                addAction(Intent.ACTION_SCREEN_ON)
-                addAction(Intent.ACTION_SCREEN_OFF)
-            },
-        )
         contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, volumeObserver)
         val audioManager = getSystemService(AudioManager::class.java)
         lastLoggedVolume = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: -1
@@ -430,7 +416,6 @@ class BluetoothMonitorService : Service() {
 
     override fun onDestroy() {
         contentResolver.unregisterContentObserver(volumeObserver)
-        unregisterReceiver(screenReceiver)
         guardArmed = false
         restoreSuppressedVolume(settle = false)
         super.onDestroy()
