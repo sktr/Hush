@@ -58,12 +58,19 @@ class BluetoothMonitorService : Service() {
             val windowActive = suppressPoll != null || settlePoll != null
             val sinceConnectS = if (connectedAtMs == 0L) -1 else ((SystemClock.elapsedRealtime() - connectedAtMs) / 1000).toInt()
             DebugLog.i("Playback start (armed=$guardArmed, window=$windowActive, sinceConnect=${sinceConnectS}s)")
-            if (!guardArmed) return
+            if (!guardArmed && !windowActive) return
             val action = PlaybackBlocker.guardAction(guardArmed, windowActive)
             guardArmed = false
-            if (action == PlaybackBlocker.GuardAction.SUPPRESS) {
-                DebugLog.i("Guard: suppressing late first playback")
-                suppressAutoplay()
+            when (action) {
+                PlaybackBlocker.GuardAction.IGNORE -> Unit
+                PlaybackBlocker.GuardAction.SUPPRESS -> {
+                    DebugLog.i("Guard: suppressing late first playback")
+                    suppressAutoplay()
+                }
+                PlaybackBlocker.GuardAction.RELEASE -> {
+                    DebugLog.i("Manual retry, releasing suppression")
+                    restoreSuppressedVolume(settle = false)
+                }
             }
         }
     }

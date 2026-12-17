@@ -122,4 +122,20 @@ class PlaybackBlockerTest {
             PlaybackBlocker.guardAction(armed = true, windowActive = false),
         )
     }
+
+    @Test
+    fun guardReleasesManualRetryDuringSuppression() {
+        assertEquals(
+            PlaybackBlocker.GuardAction.RELEASE,
+            PlaybackBlocker.guardAction(armed = false, windowActive = true),
+        )
+    }
+
+    @Test
+    fun guardIgnoresWhenDisarmedAndIdle() {
+        assertEquals(
+            PlaybackBlocker.GuardAction.IGNORE,
+            PlaybackBlocker.guardAction(armed = false, windowActive = false),
+        )
+    }
 }
