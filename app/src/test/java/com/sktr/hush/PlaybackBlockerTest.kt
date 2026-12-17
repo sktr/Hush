@@ -98,4 +98,28 @@ class PlaybackBlockerTest {
         assertEquals(2, PlaybackBlocker.settleCountdown(remaining = 3, active = false, resetTo = 3))
         assertEquals(0, PlaybackBlocker.settleCountdown(remaining = 1, active = false, resetTo = 3))
     }
+
+    @Test
+    fun guardIgnoresPlaybackWhenDisarmed() {
+        assertEquals(
+            PlaybackBlocker.GuardAction.IGNORE,
+            PlaybackBlocker.guardAction(armed = false, windowActive = false),
+        )
+    }
+
+    @Test
+    fun guardIgnoresPlaybackInsideWindow() {
+        assertEquals(
+            PlaybackBlocker.GuardAction.IGNORE,
+            PlaybackBlocker.guardAction(armed = true, windowActive = true),
+        )
+    }
+
+    @Test
+    fun guardSuppressesFirstPlaybackAfterWindow() {
+        assertEquals(
+            PlaybackBlocker.GuardAction.SUPPRESS,
+            PlaybackBlocker.guardAction(armed = true, windowActive = false),
+        )
+    }
 }

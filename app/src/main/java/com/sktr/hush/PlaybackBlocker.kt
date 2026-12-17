@@ -53,4 +53,15 @@ object PlaybackBlocker {
      */
     fun settleCountdown(remaining: Int, active: Boolean, resetTo: Int): Int =
         if (active) resetTo else remaining - 1
+
+    enum class GuardAction { IGNORE, SUPPRESS }
+
+    /**
+     * Only the first playback start of a connection is autoplay: the 15s
+     * window already suppresses the connect-time start, a late first start is
+     * suppressed here, and the caller disarms the guard either way so the next
+     * start (manual) plays.
+     */
+    fun guardAction(armed: Boolean, windowActive: Boolean): GuardAction =
+        if (armed && !windowActive) GuardAction.SUPPRESS else GuardAction.IGNORE
 }
